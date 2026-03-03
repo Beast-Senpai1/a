@@ -1,1 +1,225 @@
-げーむ
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ブラックジャック ＋DD</title>
+<style>
+body {
+    background-color: #064420;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+.card {
+    display: inline-block;
+    background: white;
+    color: black;
+    padding: 10px 15px;
+    margin: 5px;
+    border-radius: 8px;
+    font-weight: bold;
+    animation: fadeIn 0.4s ease-in;
+}
+@keyframes fadeIn {
+    from { transform: translateY(-20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+button {
+    padding: 10px 20px;
+    margin: 8px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+input {
+    padding: 5px;
+    width: 80px;
+    text-align: center;
+}
+</style>
+</head>
+<body>
+
+<h1>🂡 ブラックジャック 🂡</h1>
+
+<h2>所持金: ¥<span id="money">1000</span></h2>
+ベット額: <input type="number" id="bet" value="100">
+
+<h2>あなたの手札</h2>
+<div id="player-cards"></div>
+<p>合計: <span id="player-score">0</span></p>
+
+<h2>ディーラーの手札</h2>
+<div id="dealer-cards"></div>
+<p>合計: <span id="dealer-score">?</span></p>
+
+<button onclick="startGame()">ゲーム開始</button>
+<button onclick="hit()">ヒット</button>
+<button onclick="stand()">スタンド</button>
+<button onclick="doubleDown()">ダブルダウン</button>
+
+<h2 id="result"></h2>
+
+<script>
+let deck = [];
+let player = [];
+let dealer = [];
+let gameOver = true;
+let money = 1000;
+let betAmount = 0;
+let hidden = true;
+let canDouble = false;
+
+function createDeck() {
+    let suits = ["♠","♥","♦","♣"];
+    let values = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+    deck = [];
+    for (let suit of suits) {
+        for (let value of values) {
+            deck.push({value, suit});
+        }
+    }
+}
+
+function drawCard() {
+    return deck.splice(Math.floor(Math.random() * deck.length), 1)[0];
+}
+
+function getValue(card) {
+    if (card.value === "A") return 11;
+    if (["J","Q","K"].includes(card.value)) return 10;
+    return parseInt(card.value);
+}
+
+function calculate(hand) {
+    let total = 0;
+    let aces = 0;
+    for (let c of hand) {
+        total += getValue(c);
+        if (c.value === "A") aces++;
+    }
+    while (total > 21 && aces > 0) {
+        total -= 10;
+        aces--;
+    }
+    return total;
+}
+
+function display() {
+    let pDiv = document.getElementById("player-cards");
+    let dDiv = document.getElementById("dealer-cards");
+    pDiv.innerHTML = "";
+    dDiv.innerHTML = "";
+
+    player.forEach(c => {
+        pDiv.innerHTML += `<div class="card">${c.suit}${c.value}</div>`;
+    });
+
+    dealer.forEach((c, i) => {
+        if (i === 0 && hidden) {
+            dDiv.innerHTML += `<div class="card">🂠</div>`;
+        } else {
+            dDiv.innerHTML += `<div class="card">${c.suit}${c.value}</div>`;
+        }
+    });
+
+    document.getElementById("player-score").textContent = calculate(player);
+    document.getElementById("dealer-score").textContent =
+        hidden ? "?" : calculate(dealer);
+}
+
+function startGame() {
+    betAmount = parseInt(document.getElementById("bet").value);
+
+    if (betAmount > money || betAmount <= 0) {
+        alert("正しいベット額を入力してください");
+        return;
+    }
+
+    createDeck();
+    player = [drawCard(), drawCard()];
+    dealer = [drawCard(), drawCard()];
+    hidden = true;
+    gameOver = false;
+    canDouble = true;
+    document.getElementById("result").textContent = "";
+    display();
+
+    if (calculate(player) === 21) {
+        hidden = false;
+        let win = betAmount * 1.5;
+        money += win;
+        document.getElementById("money").textContent = money;
+        document.getElementById("result").textContent = "ブラックジャック！";
+        gameOver = true;
+    }
+}
+
+function hit() {
+    if (gameOver) return;
+    player.push(drawCard());
+    canDouble = false;
+    display();
+
+    if (calculate(player) > 21) {
+        money -= betAmount;
+        endGame("バーストｗｗ!負けｗｗ!");
+    }
+}
+
+function stand() {
+    if (gameOver) return;
+    hidden = false;
+
+    while (calculate(dealer) < 17) {
+        dealer.push(drawCard());
+    }
+
+    let p = calculate(player);
+    let d = calculate(dealer);
+
+    if (d > 21 || p > d) {
+        money += betAmount;
+        endGame("勝ち！");
+    } else if (p < d) {
+        money -= betAmount;
+        endGame("負けｗｗｗｗ");
+    } else {
+        endGame("引き分け");
+    }
+}
+
+function doubleDown() {
+    if (gameOver || !canDouble) return;
+
+    if (betAmount * 2 > money) {
+        alert("所持金が足りません");
+        return;
+    }
+
+    betAmount *= 2;
+    player.push(drawCard());
+    canDouble = false;
+    display();
+
+    if (calculate(player) > 21) {
+        money -= betAmount;
+        endGame("ダブルダウン失敗！バースト");
+        return;
+    }
+
+    stand();
+}
+
+function endGame(message) {
+    hidden = false;
+    display();
+    document.getElementById("money").textContent = money;
+    document.getElementById("result").textContent = message;
+    gameOver = true;
+}
+</script>
+
+</body>
+</html>
